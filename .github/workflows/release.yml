@@ -27,7 +27,7 @@ jobs:
       - name: Build wheel and sdist
         run: |
           uv build
-          (cd dist && sha256sum *.whl *.tar.gz > SHA256SUMS.txt)
+          (cd dist && sha256sum -- *.whl *.tar.gz > SHA256SUMS.txt)
 
       - name: Extract release notes from CHANGELOG
         env:
