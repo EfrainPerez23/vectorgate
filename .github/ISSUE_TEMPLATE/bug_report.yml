@@ -1,0 +1,37 @@
+name: Bug Report
+description: Report a bug or unexpected behavior in VectorGate
+title: "[Bug]: "
+labels:
+  - bug
+body:
+  - type: textarea
+    id: summary
+    attributes:
+      label: Summary
+      description: Concise description of the bug and what you expected to happen.
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to Reproduce
+      description: Exact CLI commands, Python snippet, or config used.
+      placeholder: |
+        1. Run `uv run vectorgate ...`
+        2. Observe error ...
+    validations:
+      required: true
+  - type: input
+    id: env
+    attributes:
+      label: Environment
+      description: OS, Python version, Vector DB provider, Embedding provider, Storage backend.
+      placeholder: "Ubuntu 24.04, Python 3.12, qdrant, fastembed (CPU), local"
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs / Traceback
+      description: Paste relevant output (redact any secrets or API keys).
+      render: shell

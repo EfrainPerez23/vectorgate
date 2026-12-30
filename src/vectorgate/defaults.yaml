@@ -1,0 +1,101 @@
+# yaml-language-server: $schema=./defaults.schema.json
+encoding: utf-8
+timezone: UTC
+qdrant:
+  url: http://localhost:6333
+  timeout: 30
+indexer:
+  chunk_size: 500
+  overlap: 50
+  supported_extensions:
+    - .md
+    - .txt
+    - .pdf
+    - .docx
+    - .html
+    - .htm
+    - .csv
+    - .json
+    - .jsonl
+    - .xlsx
+    - .pptx
+    - .xml
+    - .png
+    - .jpg
+    - .jpeg
+    - .webp
+  collection_prefix: docs_
+  version_pattern: "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+  upsert_batch_size: 256
+evaluation:
+  top_k: 3
+  min_recall: 0.8
+  state_key: evaluations
+deployment:
+  prune_keep: 2
+  state_key: aliases
+  drift_refresh_ttl_seconds: 5.0
+embedding:
+  provider: fastembed
+  model: BAAI/bge-small-en-v1.5
+  device: auto
+  batch_size: 256
+  cuda_device_ids: null
+  gpu_max_memory: 0.85
+  allow_low_vram: false
+  prompt_timeout_seconds: 300
+  ollama_base_url: http://localhost:11434
+reports:
+  enabled: true
+  output_dir: .vectorgate/reports
+multimodal:
+  enabled: false
+  vision_model: Qdrant/clip-ViT-B-32-vision
+  text_model: Qdrant/clip-ViT-B-32-text
+  text_vector_name: text
+  image_vector_name: image
+storage:
+  backend: local
+  state_path: .vectorgate/state.json
+  s3:
+    endpoint_url: null
+    region: null
+  gcp:
+    project: null
+  azure:
+    account_url: null
+  sftp:
+    host: null
+    port: 22
+    username: null
+    key_path: null
+    known_hosts_path: null
+    trust_unknown_host: false
+vector_store:
+  provider: qdrant
+  pgvector:
+    schema_name: public
+    table_prefix: vg_
+    timeout: 30
+  milvus:
+    uri: http://localhost:19530
+    db_name: default
+    timeout: 30
+  opensearch:
+    hosts:
+      - http://localhost:9200
+    verify_certs: true
+    timeout: 30
+  chroma:
+    mode: ephemeral
+    persist_directory: .vectorgate/chroma
+    host: localhost
+    port: 8000
+    ssl: false
+    tenant: default_tenant
+    database: default_database
+  pinecone:
+    index_name: vectorgate
+    cloud: aws
+    region: us-east-1
+    timeout: 30

@@ -1,0 +1,995 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VectorGate — RAG Deployment Console</title>
+  <style>
+    :root {
+      --bg: #fafafa;
+      --surface: #ffffff;
+      --surface-subtle: #f4f4f5;
+      --border: #e4e4e7;
+      --border-strong: #d4d4d8;
+      --text: #09090b;
+      --text-secondary: #52525b;
+      --text-muted: #71717a;
+      --primary: #18181b;
+      --primary-hover: #27272a;
+      --primary-text: #ffffff;
+      --topbar-bg: rgba(255, 255, 255, 0.9);
+      --focus-ring: rgba(24, 24, 27, 0.08);
+      --green-bg: #ecfdf5;
+      --green-text: #047857;
+      --green-dot: #10b981;
+      --amber-bg: #fffbeb;
+      --amber-text: #b45309;
+      --red-bg: #fef2f2;
+      --red-text: #b91c1c;
+      --blue-bg: #eff6ff;
+      --blue-text: #1d4ed8;
+      --radius: 8px;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+    }
+
+    [data-theme="dark"] {
+      --bg: #09090b;
+      --surface: #111114;
+      --surface-subtle: #18181b;
+      --border: #27272a;
+      --border-strong: #3f3f46;
+      --text: #fafafa;
+      --text-secondary: #d4d4d8;
+      --text-muted: #a1a1aa;
+      --primary: #fafafa;
+      --primary-hover: #e4e4e7;
+      --primary-text: #09090b;
+      --topbar-bg: rgba(17, 17, 20, 0.9);
+      --focus-ring: rgba(250, 250, 250, 0.14);
+      --green-bg: rgba(16, 185, 129, 0.14);
+      --green-text: #34d399;
+      --green-dot: #10b981;
+      --amber-bg: rgba(245, 158, 11, 0.14);
+      --amber-text: #fbbf24;
+      --red-bg: rgba(239, 68, 68, 0.14);
+      --red-text: #f87171;
+      --blue-bg: rgba(59, 130, 246, 0.16);
+      --blue-text: #60a5fa;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: var(--sans);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 14px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Top navigation bar */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      background: var(--topbar-bg);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--border);
+    }
+    .topbar-inner {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 12px 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 600;
+      font-size: 15px;
+      letter-spacing: -0.01em;
+    }
+    .brand-mark {
+      width: 22px;
+      height: 22px;
+      border-radius: 6px;
+      background: var(--primary);
+      color: var(--primary-text);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 700;
+    }
+    .brand-sub {
+      color: var(--text-muted);
+      font-weight: 400;
+      font-size: 13px;
+      border-left: 1px solid var(--border);
+      padding-left: 10px;
+    }
+
+    /* Main container */
+    main {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 28px 24px 64px;
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+    }
+
+    /* Cards */
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+    }
+    .panel-header {
+      padding: 14px 20px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .panel-title {
+      margin: 0;
+      font-size: 14px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+    }
+    .panel-desc {
+      margin: 2px 0 0;
+      font-size: 12.5px;
+      color: var(--text-muted);
+    }
+    .panel-body {
+      padding: 20px;
+    }
+
+    /* Controls */
+    .row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+    input, select {
+      font-family: var(--sans);
+      font-size: 13.5px;
+      color: var(--text);
+      background: var(--surface);
+      border: 1px solid var(--border-strong);
+      border-radius: 6px;
+      padding: 7px 10px;
+      outline: none;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+    input:focus, select:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 2px var(--focus-ring);
+    }
+    input[type="text"] { flex: 1; min-width: 220px; }
+    input[type="number"] { width: 72px; font-family: var(--mono); text-align: center; }
+    .mono-input { font-family: var(--mono); font-size: 13px; }
+
+    button {
+      font-family: var(--sans);
+      font-size: 13px;
+      font-weight: 500;
+      padding: 7px 14px;
+      border-radius: 6px;
+      border: 1px solid var(--primary);
+      background: var(--primary);
+      color: var(--primary-text);
+      cursor: pointer;
+      transition: background 0.15s ease;
+      white-space: nowrap;
+    }
+    button:hover { background: var(--primary-hover); }
+    button.btn-secondary {
+      background: var(--surface);
+      color: var(--text);
+      border-color: var(--border-strong);
+    }
+    button.btn-secondary:hover { background: var(--surface-subtle); }
+
+    /* KPI Strip */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    .kpi {
+      padding: 12px 14px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background: var(--bg);
+    }
+    .kpi-label {
+      font-size: 11.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-muted);
+      margin-bottom: 4px;
+    }
+    .kpi-value {
+      font-family: var(--mono);
+      font-size: 14px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--green-dot);
+      display: inline-block;
+    }
+    .dot-muted { background: var(--border-strong); }
+
+    /* Table */
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+    th {
+      text-align: left;
+      font-weight: 500;
+      font-size: 12px;
+      color: var(--text-muted);
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--border);
+    }
+    td {
+      padding: 10px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: middle;
+    }
+    tr:last-child td { border-bottom: none; }
+    .mono { font-family: var(--mono); }
+
+    /* Badges */
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 500;
+      letter-spacing: 0.01em;
+    }
+    .badge-active { background: var(--green-bg); color: var(--green-text); }
+    .badge-rollback { background: var(--amber-bg); color: var(--amber-text); }
+    .badge-fail { background: var(--red-bg); color: var(--red-text); }
+    .badge-shared { background: var(--blue-bg); color: var(--blue-text); }
+    .badge-neutral { background: var(--surface-subtle); color: var(--text-secondary); }
+
+    /* Chunks */
+    .chunk-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-top: 14px;
+    }
+    .chunk {
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 12px 14px;
+      background: var(--surface);
+    }
+    .chunk-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 6px;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+    .chunk-id {
+      font-family: var(--mono);
+      color: var(--text);
+      font-weight: 600;
+    }
+    .chunk-score {
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--text-secondary);
+      background: var(--surface-subtle);
+      padding: 1px 6px;
+      border-radius: 4px;
+    }
+    .chunk-text {
+      color: var(--text-secondary);
+      font-size: 13.5px;
+      line-height: 1.55;
+      white-space: pre-wrap;
+    }
+
+    /* Comparison grid */
+    .compare-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+      gap: 16px;
+      margin-top: 16px;
+    }
+    .compare-col-title {
+      font-family: var(--mono);
+      font-size: 13px;
+      font-weight: 600;
+      margin: 0 0 10px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid var(--border);
+      color: var(--text);
+    }
+    .diff-bar {
+      margin-top: 14px;
+      padding: 10px 14px;
+      border-radius: 6px;
+      background: var(--surface-subtle);
+      border: 1px solid var(--border);
+      display: flex;
+      gap: 16px;
+      flex-wrap: wrap;
+      font-size: 12.5px;
+      color: var(--text-secondary);
+    }
+    .diff-bar strong { color: var(--text); font-weight: 600; }
+
+    .meta-line {
+      margin-top: 12px;
+      font-size: 12.5px;
+      color: var(--text-muted);
+      font-family: var(--mono);
+    }
+    .error {
+      color: var(--red-text);
+      font-size: 13px;
+      margin-top: 8px;
+    }
+    .empty {
+      color: var(--text-muted);
+      font-size: 13px;
+      padding: 12px 0;
+    }
+    .loading-state {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      color: var(--text-muted);
+      padding: 8px 0;
+    }
+    .spinner {
+      width: 14px;
+      height: 14px;
+      border: 2px solid var(--border);
+      border-top-color: var(--text);
+      border-radius: 50%;
+      animation: vg-spin 0.7s linear infinite;
+      display: inline-block;
+    }
+    @keyframes vg-spin { to { transform: rotate(360deg); } }
+    button:disabled, select:disabled { opacity: 0.6; cursor: not-allowed; }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <span class="brand-mark">VG</span>
+        <span>VectorGate</span>
+        <span class="brand-sub">Blue/Green RAG Console</span>
+      </div>
+      <div class="row">
+        <label for="providerSelect" style="font-size:12.5px; color:var(--text-muted);">Vector DB</label>
+        <select id="providerSelect" class="mono-input" style="min-width:190px; flex:0;">
+          <option value="qdrant">qdrant</option>
+        </select>
+        <label for="aliasInput" style="font-size:12.5px; color:var(--text-muted);">Alias</label>
+        <select id="aliasInput" class="mono-input" style="min-width:160px; flex:0;">
+          <option value="prod_rag">prod_rag</option>
+        </select>
+        <button id="refreshStatusBtn" class="btn-secondary" type="button">Refresh</button>
+        <button id="themeToggleBtn" class="btn-secondary" type="button" title="Toggle light/dark theme">Dark</button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section class="panel">
+      <div class="panel-header">
+        <div>
+          <h2 class="panel-title">Cluster &amp; Alias State</h2>
+          <p class="panel-desc">Active production target, rollback safety pointer, and evaluation gate results.</p>
+        </div>
+      </div>
+      <div class="panel-body">
+        <div id="statusSummary" class="kpi-grid"></div>
+        <table>
+          <thead>
+            <tr>
+              <th>Collection</th>
+              <th>Role</th>
+              <th>Traffic</th>
+              <th>Eval Gate</th>
+              <th>Recall@K</th>
+              <th>MRR</th>
+            </tr>
+          </thead>
+          <tbody id="collectionsTableBody"></tbody>
+        </table>
+        <div id="statusError" class="error"></div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-header">
+        <div>
+          <h2 class="panel-title">Emergency Control Plane &amp; Qdrant Drift Sync</h2>
+          <p class="panel-desc">1-click operational controls enforcing atomic alias swaps and Eval Gate protection without restarting the server.</p>
+        </div>
+        <span id="driftBadge" class="badge">Sync: unknown</span>
+      </div>
+      <div class="panel-body">
+        <div class="row" style="margin-bottom:10px;">
+          <button id="syncBtn" type="button">Sync from Qdrant</button>
+          <button id="rollbackBtn" type="button">Emergency Rollback</button>
+          <button id="clearTrafficBtn" type="button">Clear Canary Split</button>
+        </div>
+        <div class="row" style="margin-bottom:10px;">
+          <select id="promoteTargetSelect" class="mono-input"></select>
+          <label style="font-size:12.5px; display:inline-flex; align-items:center; gap:4px;">
+            <input id="promoteForceCheck" type="checkbox" /> --force
+          </label>
+          <button id="promoteBtn" type="button">Promote Target</button>
+        </div>
+        <div class="row">
+          <input id="trafficWeightsInput" type="text" class="mono-input" placeholder="e.g. docs_v1=80,docs_v2=20" />
+          <label style="font-size:12.5px; display:inline-flex; align-items:center; gap:4px;">
+            <input id="trafficForceCheck" type="checkbox" /> --force
+          </label>
+          <button id="setTrafficBtn" type="button">Apply Canary Split</button>
+        </div>
+        <div id="controlFeedback" class="meta-line"></div>
+        <div id="controlError" class="error"></div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-header">
+        <div>
+          <h2 class="panel-title">Traffic Distribution &amp; Routing Telemetry</h2>
+          <p class="panel-desc">Configured canary split vs. live observed traffic percentages and recent routing decisions.</p>
+        </div>
+      </div>
+      <div class="panel-body">
+        <div id="trafficDistribution" class="kpi-grid"></div>
+        <table>
+          <thead>
+            <tr>
+              <th>Time</th>
+              <th>Served By</th>
+              <th>Mode</th>
+              <th>Bucket</th>
+              <th>Routing Key</th>
+            </tr>
+          </thead>
+          <tbody id="routingLogsTableBody">
+            <tr><td colspan="5" style="color:var(--text-muted)">No routing decisions recorded yet.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-header">
+        <div>
+          <h2 class="panel-title">Live Alias Query</h2>
+          <p class="panel-desc">Queries the live Qdrant alias directly — reflects promote, rollback, and canary traffic splits immediately.</p>
+        </div>
+      </div>
+      <div class="panel-body">
+        <div class="row">
+          <input id="liveQueryInput" type="text" placeholder="Enter a query to test the active production alias..." />
+          <input id="liveRoutingKey" type="text" class="mono-input" style="max-width:180px; min-width:130px;" placeholder="routing_key (optional)" />
+          <input id="liveTopK" type="number" value="3" min="1" max="20" title="Top K" />
+          <button id="liveQueryBtn" type="button">Run Query</button>
+        </div>
+        <div id="liveQueryError" class="error"></div>
+        <div id="liveQueryMeta" class="meta-line"></div>
+        <div id="liveQueryResults" class="chunk-list"></div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-header">
+        <div>
+          <h2 class="panel-title">Version Diff</h2>
+          <p class="panel-desc">Compare top-K retrieval side by side across any two Qdrant collections.</p>
+        </div>
+      </div>
+      <div class="panel-body">
+        <div class="row" style="margin-bottom:10px;">
+          <select id="leftCollectionSelect" class="mono-input"></select>
+          <span style="color:var(--text-muted); font-size:12.5px;">vs</span>
+          <select id="rightCollectionSelect" class="mono-input"></select>
+          <input id="compareTopK" type="number" value="3" min="1" max="20" title="Top K" />
+        </div>
+        <div class="row">
+          <input id="compareQueryInput" type="text" placeholder="Enter a query to compare retrieval across versions..." />
+          <button id="compareBtn" type="button">Compare</button>
+        </div>
+        <div id="compareError" class="error"></div>
+        <div id="compareDiffSummary"></div>
+        <div class="compare-grid">
+          <div>
+            <h3 id="leftHeader" class="compare-col-title">Left Collection</h3>
+            <div id="leftResults" class="chunk-list"></div>
+          </div>
+          <div>
+            <h3 id="rightHeader" class="compare-col-title">Right Collection</h3>
+            <div id="rightResults" class="chunk-list"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const escapeHtml = (str) => String(str)
+      .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+    function renderChunks(container, chunks, badgeSet = null, badgeLabel = "") {
+      if (!chunks.length) {
+        container.innerHTML = '<div class="empty">No chunks retrieved.</div>';
+        return;
+      }
+      container.innerHTML = chunks.map((c, idx) => {
+        const extraBadge = badgeSet && badgeSet.has(c.doc_id)
+          ? `<span class="badge badge-shared">${badgeLabel}</span>` : "";
+        return `
+          <div class="chunk">
+            <div class="chunk-header">
+              <span>
+                #${idx + 1} &middot; <span class="chunk-id">${escapeHtml(c.doc_id)}</span>
+                <span>(${escapeHtml(c.source)} #${c.chunk_index})</span>
+                ${extraBadge}
+              </span>
+              <span class="chunk-score">${c.score.toFixed(4)}</span>
+            </div>
+            <div class="chunk-text">${escapeHtml(c.text)}</div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    async function refreshStatus() {
+      const aliasSelect = document.getElementById("aliasInput");
+      const refreshBtn = document.getElementById("refreshStatusBtn");
+      const summaryEl = document.getElementById("statusSummary");
+      const tbodyEl = document.getElementById("collectionsTableBody");
+      const errEl = document.getElementById("statusError");
+      const selectedLabel = aliasSelect.value.trim() || "prod_rag";
+      errEl.textContent = "";
+      refreshBtn.disabled = true;
+      aliasSelect.disabled = true;
+      refreshBtn.textContent = "Loading...";
+      summaryEl.innerHTML = `<div class="loading-state"><span class="spinner"></span>Loading cluster state for <strong>${escapeHtml(selectedLabel)}</strong>...</div>`;
+      tbodyEl.innerHTML = `<tr><td colspan="5"><div class="loading-state"><span class="spinner"></span>Loading collections...</div></td></tr>`;
+      try {
+        let aliasMap = {};
+        try {
+          const aliasRes = await fetch("/aliases");
+          if (aliasRes.ok) {
+            aliasMap = await aliasRes.json();
+          }
+        } catch (_) {
+          aliasMap = {};
+        }
+
+        const prevAlias = aliasSelect.value.trim();
+        const aliasNames = Object.keys(aliasMap);
+        const options = aliasNames.length > 0 ? aliasNames : ["prod_rag"];
+        aliasSelect.innerHTML = options
+          .map((name) => `<option value="${escapeHtml(name)}">${escapeHtml(name)}</option>`)
+          .join("");
+        if (options.includes(prevAlias)) {
+          aliasSelect.value = prevAlias;
+        }
+        const alias = aliasSelect.value.trim() || "prod_rag";
+
+        const res = await fetch(`/status?alias=${encodeURIComponent(alias)}`);
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "Failed to load status");
+
+        const aliasesByCollection = {};
+        for (const [aliasName, colName] of Object.entries(aliasMap)) {
+          if (!aliasesByCollection[colName]) aliasesByCollection[colName] = [];
+          aliasesByCollection[colName].push(aliasName);
+        }
+
+        const activeDot = data.active_collection ? '<span class="dot"></span>' : '<span class="dot dot-muted"></span>';
+        const driftBadge = document.getElementById("driftBadge");
+        if (driftBadge) {
+          if (!data.last_drift_sync) {
+            driftBadge.textContent = "Sync: not checked";
+            driftBadge.className = "badge";
+          } else if (data.last_drift_sync.drift_detected) {
+            driftBadge.textContent = `Drift: ${data.last_drift_sync.drift_type}`;
+            driftBadge.className = "badge badge-rollback";
+          } else {
+            driftBadge.textContent = "In Sync";
+            driftBadge.className = "badge badge-active";
+          }
+        }
+        const promoteSelect = document.getElementById("promoteTargetSelect");
+        if (promoteSelect) {
+          const prevTarget = promoteSelect.value;
+          promoteSelect.innerHTML = data.collections
+            .map((c) => `<option value="${escapeHtml(c.name)}">${escapeHtml(c.name)}</option>`)
+            .join("");
+          if (data.collections.some((c) => c.name === prevTarget)) {
+            promoteSelect.value = prevTarget;
+          }
+        }
+        document.getElementById("statusSummary").innerHTML = `
+          <div class="kpi">
+            <div class="kpi-label">Active Collection</div>
+            <div class="kpi-value">${activeDot}${escapeHtml(data.active_collection || "unassigned")}</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-label">Rollback Target</div>
+            <div class="kpi-value">${escapeHtml(data.rollback_collection || "none")}</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-label">Total Collections</div>
+            <div class="kpi-value">${data.collections.length}</div>
+          </div>
+        `;
+
+        const tbody = document.getElementById("collectionsTableBody");
+        const weightsMap = data.traffic_weights || {};
+        const hasSplit = Object.keys(weightsMap).length > 0;
+        tbody.innerHTML = data.collections.map((c) => {
+          const roles = [];
+          if (c.name === data.active_collection) {
+            roles.push('<span class="badge badge-shared">Blue (Active)</span>');
+          } else if ((weightsMap[c.name] || 0) > 0) {
+            roles.push('<span class="badge badge-active">Green (Canary)</span>');
+          }
+          if (c.name === data.rollback_collection) roles.push('<span class="badge badge-rollback">Rollback</span>');
+          for (const colAlias of aliasesByCollection[c.name] || []) {
+            if (colAlias !== alias) {
+              roles.push(`<span class="badge badge-neutral">Alias: ${escapeHtml(colAlias)}</span>`);
+            }
+          }
+          const evalBadge = c.eval_status === "PASS"
+            ? '<span class="badge badge-active">PASS</span>'
+            : c.eval_status === "FAIL"
+              ? '<span class="badge badge-fail">FAIL</span>'
+              : '<span class="badge badge-neutral">UNEVALUATED</span>';
+          const trafficCell = hasSplit
+            ? (weightsMap[c.name] != null ? `${weightsMap[c.name]}%` : "—")
+            : (c.name === data.active_collection ? "100%" : "—");
+          return `
+            <tr>
+              <td class="mono">${escapeHtml(c.name)}</td>
+              <td>${roles.join(" ") || '<span style="color:var(--text-muted)">—</span>'}</td>
+              <td class="mono">${trafficCell}</td>
+              <td>${evalBadge}</td>
+              <td class="mono">${c.recall != null ? c.recall.toFixed(3) : "—"}</td>
+              <td class="mono">${c.mrr != null ? c.mrr.toFixed(3) : "—"}</td>
+            </tr>
+          `;
+        }).join("");
+
+        const leftSel = document.getElementById("leftCollectionSelect");
+        const rightSel = document.getElementById("rightCollectionSelect");
+        const prevLeft = leftSel.value;
+        const prevRight = rightSel.value;
+        const names = data.collections.map((c) => c.name);
+        const opts = names.map((n) => `<option value="${escapeHtml(n)}">${escapeHtml(n)}</option>`).join("");
+        leftSel.innerHTML = opts;
+        rightSel.innerHTML = opts;
+        if (names.includes(prevLeft)) leftSel.value = prevLeft;
+        if (names.includes(prevRight)) {
+          rightSel.value = prevRight;
+        } else if (names.length > 1) {
+          rightSel.selectedIndex = 1;
+        }
+
+        const trafficEl = document.getElementById("trafficDistribution");
+        const weights = data.traffic_weights || {};
+        const metrics = data.traffic_metrics || { total_requests: 0, observed_counts: {}, observed_percentages: {} };
+        const weightEntries = Object.entries(weights);
+        if (weightEntries.length === 0) {
+          trafficEl.innerHTML = `
+            <div class="kpi">
+              <div class="kpi-label">Routing Mode</div>
+              <div class="kpi-value">100% Pure Alias (${escapeHtml(data.active_collection || "unassigned")})</div>
+            </div>
+            <div class="kpi">
+              <div class="kpi-label">Observed Requests</div>
+              <div class="kpi-value">${metrics.total_requests || 0}</div>
+            </div>
+          `;
+        } else {
+          trafficEl.innerHTML = weightEntries.map(([col, cfgPct]) => {
+            const obsCount = (metrics.observed_counts || {})[col] || 0;
+            const obsPct = (metrics.observed_percentages || {})[col] || 0;
+            return `
+              <div class="kpi">
+                <div class="kpi-label">${escapeHtml(col)}</div>
+                <div class="kpi-value">Cfg: ${cfgPct}% &middot; Obs: ${obsPct.toFixed(1)}% (${obsCount})</div>
+              </div>
+            `;
+          }).join("");
+        }
+
+        const logsBody = document.getElementById("routingLogsTableBody");
+        const decisions = data.recent_routing_decisions || [];
+        if (!decisions.length) {
+          logsBody.innerHTML = '<tr><td colspan="5" style="color:var(--text-muted)">No routing decisions recorded yet.</td></tr>';
+        } else {
+          logsBody.innerHTML = decisions.slice(0, 15).map((d) => `
+            <tr>
+              <td class="mono">${escapeHtml(new Date(d.timestamp).toLocaleTimeString())}</td>
+              <td class="mono"><span class="badge badge-active">${escapeHtml(d.selected_collection)}</span></td>
+              <td class="mono">${escapeHtml(d.routing_mode)}</td>
+              <td class="mono">${d.bucket}</td>
+              <td class="mono">${escapeHtml(d.routing_key || "—")}</td>
+            </tr>
+          `).join("");
+        }
+      } catch (err) {
+        errEl.textContent = err.message;
+      } finally {
+        refreshBtn.disabled = false;
+        aliasSelect.disabled = false;
+        refreshBtn.textContent = "Refresh";
+      }
+    }
+
+    async function runLiveQuery() {
+      const alias = document.getElementById("aliasInput").value.trim() || "prod_rag";
+      const query = document.getElementById("liveQueryInput").value.trim();
+      const routingKeyRaw = document.getElementById("liveRoutingKey").value.trim();
+      const routing_key = routingKeyRaw.length > 0 ? routingKeyRaw : null;
+      const top_k = Number(document.getElementById("liveTopK").value) || 3;
+      const errEl = document.getElementById("liveQueryError");
+      const btn = document.getElementById("liveQueryBtn");
+      const resultsEl = document.getElementById("liveQueryResults");
+      errEl.textContent = "";
+      btn.disabled = true;
+      btn.textContent = "Querying...";
+      resultsEl.innerHTML = `<div class="loading-state"><span class="spinner"></span>Querying alias <strong>${escapeHtml(alias)}</strong>...</div>`;
+      try {
+        const res = await fetch("/query", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ alias, query, top_k, routing_key }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || JSON.stringify(data));
+        const servedHeader = res.headers.get("X-VectorGate-Collection") || data.collection;
+        const modeHeader = res.headers.get("X-VectorGate-Routing-Mode") || data.routing_mode;
+        document.getElementById("liveQueryMeta").innerHTML =
+          `Served by <span class="badge badge-active">${escapeHtml(servedHeader)}</span> ` +
+          `<span class="badge badge-neutral">${escapeHtml(modeHeader)}</span> ` +
+          `(alias: <span class="mono">${escapeHtml(data.alias)}</span>, bucket: ${data.bucket})`;
+        renderChunks(resultsEl, data.results);
+        refreshStatus();
+      } catch (err) {
+        resultsEl.innerHTML = "";
+        errEl.textContent = err.message;
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Run Query";
+      }
+    }
+
+    async function runCompare() {
+      const query = document.getElementById("compareQueryInput").value.trim();
+      const left_collection = document.getElementById("leftCollectionSelect").value;
+      const right_collection = document.getElementById("rightCollectionSelect").value;
+      const top_k = Number(document.getElementById("compareTopK").value) || 3;
+      const errEl = document.getElementById("compareError");
+      const btn = document.getElementById("compareBtn");
+      const diffEl = document.getElementById("compareDiffSummary");
+      errEl.textContent = "";
+      btn.disabled = true;
+      btn.textContent = "Comparing...";
+      diffEl.innerHTML = `<div class="loading-state"><span class="spinner"></span>Comparing <strong>${escapeHtml(left_collection)}</strong> vs <strong>${escapeHtml(right_collection)}</strong>...</div>`;
+      try {
+        const res = await fetch("/compare", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ query, left_collection, right_collection, top_k }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || JSON.stringify(data));
+
+        document.getElementById("leftHeader").textContent = data.left_collection;
+        document.getElementById("rightHeader").textContent = data.right_collection;
+        const sharedSet = new Set(data.diff.shared_doc_ids);
+        diffEl.innerHTML = `
+          <div class="diff-bar">
+            <span><strong>Top-1 Changed:</strong> ${data.diff.top1_changed ? "Yes" : "No"}</span>
+            <span><strong>Shared:</strong> <span class="mono">${escapeHtml(data.diff.shared_doc_ids.join(", ") || "none")}</span></span>
+            <span><strong>Left-only:</strong> <span class="mono">${escapeHtml(data.diff.left_only_doc_ids.join(", ") || "none")}</span></span>
+            <span><strong>Right-only:</strong> <span class="mono">${escapeHtml(data.diff.right_only_doc_ids.join(", ") || "none")}</span></span>
+          </div>
+        `;
+        renderChunks(document.getElementById("leftResults"), data.left_results, sharedSet, "shared");
+        renderChunks(document.getElementById("rightResults"), data.right_results, sharedSet, "shared");
+      } catch (err) {
+        diffEl.innerHTML = "";
+        errEl.textContent = err.message;
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Compare";
+      }
+    }
+
+    function applyTheme(theme) {
+      document.documentElement.setAttribute("data-theme", theme);
+      localStorage.setItem("vectorgate-theme", theme);
+      document.getElementById("themeToggleBtn").textContent = theme === "dark" ? "Light" : "Dark";
+    }
+
+    const savedTheme = localStorage.getItem("vectorgate-theme")
+      || (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+    applyTheme(savedTheme);
+
+    document.getElementById("themeToggleBtn").addEventListener("click", () => {
+      const current = document.documentElement.getAttribute("data-theme") || "light";
+      applyTheme(current === "dark" ? "light" : "dark");
+    });
+    async function runControlAction(path, method, payload, confirmMessage) {
+      const errEl = document.getElementById("controlError");
+      const fbEl = document.getElementById("controlFeedback");
+      errEl.textContent = "";
+      fbEl.textContent = "";
+      if (confirmMessage && !window.confirm(confirmMessage)) return;
+      try {
+        const res = await fetch(path, {
+          method,
+          headers: payload ? { "Content-Type": "application/json" } : {},
+          body: payload ? JSON.stringify(payload) : undefined,
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || JSON.stringify(data));
+        fbEl.textContent = data.message || `Action succeeded (${method} ${path}).`;
+        await refreshStatus();
+      } catch (err) {
+        errEl.textContent = err.message;
+      }
+    }
+
+    function parseWeightsInput(raw) {
+      const weights = {};
+      for (const part of raw.split(",").map((s) => s.trim()).filter(Boolean)) {
+        const [col, val] = part.split("=");
+        if (!col || val === undefined || Number.isNaN(Number(val))) {
+          throw new Error(`Invalid weight entry '${part}'. Expected col=weight.`);
+        }
+        weights[col.trim()] = Number(val.trim());
+      }
+      return weights;
+    }
+
+    document.getElementById("syncBtn").addEventListener("click", () => {
+      const alias = document.getElementById("aliasInput").value.trim();
+      runControlAction("/control/sync", "POST", { alias });
+    });
+    document.getElementById("rollbackBtn").addEventListener("click", () => {
+      const alias = document.getElementById("aliasInput").value.trim();
+      runControlAction(
+        "/control/rollback",
+        "POST",
+        { alias },
+        `Confirm emergency rollback for alias '${alias}'?`
+      );
+    });
+    document.getElementById("clearTrafficBtn").addEventListener("click", () => {
+      const alias = document.getElementById("aliasInput").value.trim();
+      runControlAction(`/control/traffic?alias=${encodeURIComponent(alias)}`, "DELETE", null);
+    });
+    document.getElementById("promoteBtn").addEventListener("click", () => {
+      const alias = document.getElementById("aliasInput").value.trim();
+      const target_collection = document.getElementById("promoteTargetSelect").value;
+      const force = document.getElementById("promoteForceCheck").checked;
+      const warn = force
+        ? `Bypass Eval Gate (--force) and promote '${target_collection}' to '${alias}'?`
+        : null;
+      runControlAction("/control/promote", "POST", { alias, target_collection, force }, warn);
+    });
+    document.getElementById("setTrafficBtn").addEventListener("click", () => {
+      const alias = document.getElementById("aliasInput").value.trim();
+      const raw = document.getElementById("trafficWeightsInput").value;
+      const force = document.getElementById("trafficForceCheck").checked;
+      try {
+        const weights = parseWeightsInput(raw);
+        runControlAction("/control/traffic", "POST", { alias, weights, force });
+      } catch (err) {
+        document.getElementById("controlError").textContent = err.message;
+      }
+    });
+
+    async function loadProviders() {
+      const sel = document.getElementById("providerSelect");
+      try {
+        const res = await fetch("/providers");
+        if (!res.ok) return;
+        const data = await res.json();
+        sel.innerHTML = "";
+        for (const p of data.providers || []) {
+          const opt = document.createElement("option");
+          opt.value = p.name;
+          const badge = p.reachable ? "● ready" : (p.sdk_installed ? "○ offline" : "○ no SDK");
+          opt.textContent = `${p.name} (${badge})`;
+          if (p.active) opt.selected = true;
+          sel.appendChild(opt);
+        }
+      } catch (_err) {}
+    }
+
+    document.getElementById("providerSelect").addEventListener("change", async (e) => {
+      const provider = e.target.value;
+      const errEl = document.getElementById("controlError");
+      if (errEl) errEl.textContent = "";
+      try {
+        const res = await fetch("/control/provider", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ provider }),
+        });
+        if (!res.ok) {
+          const detail = await res.json().catch(() => ({}));
+          throw new Error(detail.detail || `Failed to switch to ${provider}`);
+        }
+        await loadProviders();
+        await refreshStatus();
+      } catch (err) {
+        if (errEl) errEl.textContent = err.message;
+        await loadProviders();
+      }
+    });
+
+    document.getElementById("refreshStatusBtn").addEventListener("click", async () => {
+      await loadProviders();
+      await refreshStatus();
+    });
+    document.getElementById("aliasInput").addEventListener("change", refreshStatus);
+    document.getElementById("liveQueryBtn").addEventListener("click", runLiveQuery);
+    document.getElementById("compareBtn").addEventListener("click", runCompare);
+    document.getElementById("liveQueryInput").addEventListener("keydown", (e) => {
+      if (e.key === "Enter") runLiveQuery();
+    });
+    document.getElementById("compareQueryInput").addEventListener("keydown", (e) => {
+      if (e.key === "Enter") runCompare();
+    });
+    loadProviders();
+    refreshStatus();
+  </script>
+</body>
+</html>

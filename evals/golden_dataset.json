@@ -1,0 +1,22 @@
+[
+  {
+    "query": "How do I rotate the database credentials?",
+    "expected_doc_ids": ["runbook-db-rotation"]
+  },
+  {
+    "query": "How do I troubleshoot a Kubernetes pod terminating with OOMKilled exit code 137?",
+    "expected_doc_ids": ["runbook-k8s-oomkill"]
+  },
+  {
+    "query": "How do I renew an expired TLS certificate managed by cert-manager?",
+    "expected_doc_ids": ["runbook-tls-cert-renewal"]
+  },
+  {
+    "query": "How do I trigger a controlled Redis Sentinel primary failover and avoid split-brain?",
+    "expected_doc_ids": ["runbook-redis-failover"]
+  },
+  {
+    "query": "How do I mitigate growing Kafka consumer group lag and handle poison-pill messages?",
+    "expected_doc_ids": ["runbook-kafka-consumer-lag"]
+  }
+]

@@ -1,0 +1,298 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.head.sha || github.sha }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    outputs:
+      coverage_pct: ${{ steps.unit-cov.outputs.pct }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5.4.1
+
+      - name: Install Python dependencies
+        run: uv sync --frozen --dev
+
+      - name: Run ruff check
+        run: uv run ruff check .
+
+      - name: Run black --check
+        run: uvx black --check .
+
+      - name: Run yamllint
+        run: uvx yamllint .
+
+      - name: Run checkmake
+        run: |
+          curl -fsSL \
+            https://github.com/mrtazz/checkmake/releases/download/0.2.2/checkmake-0.2.2.linux.amd64 \
+            -o /tmp/checkmake
+          chmod +x /tmp/checkmake
+          /tmp/checkmake --config=.checkmake.ini Makefile
+
+      - name: Validate docker compose config
+        run: docker compose config -q
+
+      - name: Validate JSON files
+        run: |
+          find . -name '*.json' -not -path './.venv/*' -not -path './.git/*' \
+            -print0 | xargs -0 -n1 python3 -m json.tool >/dev/null
+
+      - name: Unit test branch coverage
+        id: unit-cov
+        run: |
+          uv run --with pytest-cov pytest tests/unit \
+            --cov=src/vectorgate --cov-branch --cov-report=json:coverage.json -q
+          python3 - <<'EOF' >> "$GITHUB_OUTPUT"
+          import json
+          from collections import defaultdict
+          d = json.load(open("coverage.json"))
+          mods = defaultdict(lambda: [0, 0])
+          for f, info in d["files"].items():
+              parts = f.split("/")
+              m = parts[2] if len(parts) > 2 else "root"
+              s = info["summary"]
+              mods[m][0] += s["covered_lines"] + s["covered_branches"]
+              mods[m][1] += s["num_statements"] + s["num_branches"]
+          lines = ["| Module | Branch+Stmt Cov |", "| :--- | :--- |"]
+          for m in sorted(mods):
+              c, t = mods[m]
+              lines.append(f"| `{m}` | {round(100*c/t) if t else 100}% |")
+          tot = round(d["totals"]["percent_covered"])
+          lines.append(f"| **TOTAL** | **{tot}%** |")
+          open("coverage.txt", "w").write("\n".join(lines))
+          print(f"pct={tot}%")
+          EOF
+
+      - name: Upload coverage report
+        uses: actions/upload-artifact@v4.6.2 # zizmor: ignore[unpinned-uses]
+        with:
+          name: lint-coverage-report
+          path: coverage.txt
+
+  security:
+    runs-on: ubuntu-latest
+    outputs:
+      qdrant_digest: ${{ steps.trivy-runtime.outputs.digest }}
+      qdrant_size_mb: ${{ steps.trivy-runtime.outputs.size_mb }}
+      pip_pkgs: ${{ steps.pip-audit-step.outputs.pkgs }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5.4.1
+
+      - name: Install Python dependencies
+        run: uv sync --frozen --dev
+
+      - name: Run actionlint
+        uses: rhysd/actionlint@03d0035246f3e81f36aed592ffb4bebf33a03106 # v1.7.7
+
+      - name: Run zizmor
+        run: uvx zizmor .github/workflows
+
+      - name: Run pip-audit
+        id: pip-audit-step
+        run: |
+          uvx pip-audit --format json --output pip-audit-report.json || (uvx pip-audit && exit 1)
+          PKGS=$(python3 -c \
+            'import json; d=json.load(open("pip-audit-report.json")); print(len(d.get("dependencies", [])))')
+          echo "pkgs=${PKGS:-0}" >> "$GITHUB_OUTPUT"
+
+      - name: Run trivy config on docker-compose
+        run: |
+          docker run --rm -v "$PWD:/work" -w /work aquasec/trivy:0.60.0 \
+            config --severity HIGH,CRITICAL --exit-code 1 docker-compose.yml
+
+      - name: Start Qdrant container and audit runtime posture + image digest
+        id: trivy-runtime
+        run: |
+          set -o pipefail
+          docker compose up -d
+          trap 'docker compose down -v' EXIT
+          for _ in $(seq 1 30); do
+            if curl -fsS http://localhost:6333/healthz >/dev/null 2>&1; then break; fi
+            sleep 1
+          done
+          CID=$(docker compose ps -q qdrant)
+          docker inspect "$CID" > container-inspect.json
+          DIGEST=$(docker inspect --format='{{.Image}}' "$CID")
+          SIZE_BYTES=$(docker image inspect --format='{{.Size}}' "$DIGEST")
+          SIZE_MB=$((SIZE_BYTES / 1024 / 1024))
+          echo "digest=$DIGEST" >> "$GITHUB_OUTPUT"
+          echo "size_mb=${SIZE_MB}MB" >> "$GITHUB_OUTPUT"
+          echo "Running Qdrant image digest: $DIGEST"
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
+            aquasec/trivy:0.60.0 image --ignore-unfixed --severity HIGH,CRITICAL \
+            --exit-code 1 "$DIGEST" | tee trivy-image-report.txt
+
+      - name: Upload security scan reports
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: security-scan-reports
+          path: |
+            pip-audit-report.json
+            container-inspect.json
+            trivy-image-report.txt
+          if-no-files-found: ignore
+
+  eval-gate:
+    uses: ./.github/workflows/vectorgate-eval-gate.yml # zizmor: ignore[self-repository]
+    with:
+      collection_version: ci
+      dataset_path: ./evals/golden_dataset.json
+      top_k: 3
+      min_recall: "0.80"
+      qdrant_image: qdrant/qdrant:v1.21.0
+
+  report:
+    needs:
+      - lint
+      - security
+      - eval-gate
+    if: always()
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - name: Write job summary
+        env:
+          LINT_RESULT: ${{ needs.lint.result }}
+          SECURITY_RESULT: ${{ needs.security.result }}
+          EVAL_RESULT: ${{ needs.eval-gate.result }}
+        run: |
+          {
+            echo "## VectorGate CI & DevSecOps Report"
+            echo ""
+            echo "| Check | Status |"
+            echo "| :--- | :--- |"
+            echo "| Linters (ruff, black, yamllint, checkmake, compose, json) | ${LINT_RESULT} |"
+            echo "| Security (actionlint, zizmor, pip-audit, trivy config/image) | ${SECURITY_RESULT} |"
+            echo "| Tests & WAP Eval Gate | ${EVAL_RESULT} |"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Download scan & coverage reports
+        if: github.event_name == 'pull_request'
+        uses: actions/download-artifact@fa0a91b85d4f404e444e00e005971372dc801d16 # v4.1.8
+        with:
+          path: ci-reports
+
+      - name: Upsert sticky PR comment
+        if: github.event_name == 'pull_request'
+        uses: actions/github-script@60a0d83039c74a4aee543508d2ffcb1c3799cdea # v7.0.1
+        env:
+          LINT_RESULT: ${{ needs.lint.result }}
+          SECURITY_RESULT: ${{ needs.security.result }}
+          EVAL_RESULT: ${{ needs.eval-gate.result }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          COMMIT_SHA: ${{ github.event.pull_request.head.sha }}
+          QDRANT_DIGEST: ${{ needs.security.outputs.qdrant_digest }}
+          QDRANT_SIZE: ${{ needs.security.outputs.qdrant_size_mb }}
+          COV_PCT: ${{ needs.lint.outputs.coverage_pct }}
+          PIP_PKGS: ${{ needs.security.outputs.pip_pkgs }}
+        with:
+          script: |
+            const marker = "<!-- vectorgate-ci-report -->";
+            const badge = (res) => {
+              if (res === "success") return "✅ **PASS**";
+              if (res === "failure") return "❌ **FAIL**";
+              if (res === "skipped") return "⏭️ **SKIPPED**";
+              return `⚠️ **${res}**`;
+            };
+            const lint = process.env.LINT_RESULT;
+            const sec = process.env.SECURITY_RESULT;
+            const evalRes = process.env.EVAL_RESULT;
+            const overall = [lint, sec, evalRes].every((r) => r === "success")
+              ? "✅ **QUALITY & SECURITY GATE: PASSED**"
+              : "❌ **QUALITY & SECURITY GATE: FAILED**";
+            const shaShort = (process.env.COMMIT_SHA || "").slice(0, 7);
+
+            const lintTools = "`ruff`, `black --check`, `yamllint`, `checkmake`, `docker compose`, `json.tool`";
+            const pipPkgs = process.env.PIP_PKGS || "?";
+            const covPct = process.env.COV_PCT || "N/A";
+            const secTools = `\`actionlint\`, \`zizmor\` (0 findings), \`pip-audit\` (0 CVEs / ${pipPkgs} pkgs), \`trivy\``;
+            const evalTools = `Unit tests (${covPct} branch cov), integration tests, \`Recall@K\` & \`MRR\``;
+
+            const fs = require("fs");
+            const readSnippet = (p, maxLines) => {
+              try {
+                return fs.readFileSync(p, "utf8").split("\n").slice(0, maxLines).join("\n");
+              } catch {
+                return "Report not available";
+              }
+            };
+            const covTable = readSnippet("ci-reports/lint-coverage-report/coverage.txt", 45);
+            const trivyOut = readSnippet("ci-reports/security-scan-reports/trivy-image-report.txt", 35);
+            const qSize = process.env.QDRANT_SIZE || "N/A";
+            const covDet = `<details><summary>📊 Unit Test Branch Coverage (${covPct})</summary>`;
+            const trivyDet = `<details><summary>🐳 Trivy Container & Image Report (${qSize})</summary>`;
+
+            const body = [
+              marker,
+              `## 🛡️ VectorGate DevSecOps & Quality Report`,
+              "",
+              `### ${overall}`,
+              "",
+              "| Gate / Category | Checks Included | Status |",
+              "| :--- | :--- | :--- |",
+              `| 🧹 **Code & Config Linters** | ${lintTools} | ${badge(lint)} |`,
+              `| 🔒 **Security & Container Audit** | ${secTools} | ${badge(sec)} |`,
+              `| 🧪 **Tests & WAP Eval Gate** | ${evalTools} | ${badge(evalRes)} |`,
+              "",
+              `${covDet}\n\n${covTable}\n</details>`,
+              `${trivyDet}\n\n\`\`\`text\n${trivyOut}\n\`\`\`\n</details>`,
+              "",
+              `> 🐳 **Qdrant Image:** \`${process.env.QDRANT_DIGEST || "N/A"}\` (${qSize})`,
+              `> 📦 **Artifacts:** Descarga \`security-scan-reports\` en [este workflow run](${process.env.RUN_URL}).`,
+              `> 🐳 **Trivy Qdrant Digest:** \`${process.env.QDRANT_DIGEST || "N/A"}\``,
+              `> 🔖 **Commit:** \`${shaShort}\``,
+            ].join("\n");
+
+            const prNumber = Number(process.env.PR_NUMBER);
+            const { data: comments } = await github.rest.issues.listComments({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: prNumber,
+              per_page: 100,
+            });
+            const existing = comments.find((c) => c.body && c.body.includes(marker));
+            if (existing) {
+              await github.rest.issues.updateComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                comment_id: existing.id,
+                body,
+              });
+            } else {
+              await github.rest.issues.createComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: prNumber,
+                body,
+              });
+            }

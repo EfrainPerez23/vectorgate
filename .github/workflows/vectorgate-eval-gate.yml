@@ -1,0 +1,110 @@
+name: VectorGate CI Eval Gate
+
+on:
+  workflow_call:
+    inputs:
+      collection_version:
+        description: Version suffix for the ephemeral CI collection
+        required: false
+        type: string
+        default: ci
+      dataset_path:
+        description: Path to the golden evaluation dataset
+        required: false
+        type: string
+        default: ./evals/golden_dataset.json
+      top_k:
+        description: Number of retrieved documents for Recall@K
+        required: false
+        type: number
+        default: 3
+      min_recall:
+        description: Minimum Recall@K threshold required to pass the gate
+        required: false
+        type: string
+        default: "0.80"
+      qdrant_image:
+        description: Pinned Qdrant Docker image
+        required: false
+        type: string
+        default: qdrant/qdrant:v1.21.0
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+    env:
+      QDRANT_URL: http://localhost:6333
+
+    services:
+      qdrant:
+        image: ${{ inputs.qdrant_image }} # zizmor: ignore[unpinned-images]
+        ports:
+          - 6333:6333
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5.4.1
+        with:
+          version: "0.7.12"
+          enable-cache: true
+
+      - name: Set up Python
+        run: uv python install 3.12
+
+      - name: Install dependencies
+        run: uv sync --frozen --dev
+
+      - name: Cache fastembed models
+        uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+        with:
+          path: ~/.cache/fastembed
+          key: fastembed-${{ runner.os }}-${{ hashFiles('uv.lock') }}
+          restore-keys: |
+            fastembed-${{ runner.os }}-
+
+      - name: Wait for Qdrant readiness
+        run: |
+          for _ in $(seq 1 30); do
+            if curl -fsS http://localhost:6333/healthz >/dev/null; then
+              echo "Qdrant is ready"
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "Qdrant failed to become ready"
+          exit 1
+
+      - name: Lint with ruff
+        run: uv run ruff check .
+
+      - name: Run unit tests
+        run: uv run pytest tests/unit
+
+      - name: Run integration tests
+        run: uv run pytest tests/integration
+
+      - name: VectorGate WAP Build (CI collection)
+        env:
+          COLLECTION_VERSION: ${{ inputs.collection_version }}
+        run: uv run vectorgate build --docs ./docs --version "$COLLECTION_VERSION" --overwrite
+
+      - name: VectorGate WAP Eval Gate
+        env:
+          COLLECTION_VERSION: ${{ inputs.collection_version }}
+          DATASET_PATH: ${{ inputs.dataset_path }}
+          TOP_K: ${{ inputs.top_k }}
+          MIN_RECALL: ${{ inputs.min_recall }}
+        run: >-
+          uv run vectorgate eval
+          --collection "docs_${COLLECTION_VERSION}"
+          --dataset "$DATASET_PATH"
+          --k "$TOP_K"
+          --min-recall "$MIN_RECALL"

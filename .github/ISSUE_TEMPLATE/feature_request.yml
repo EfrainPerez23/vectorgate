@@ -1,0 +1,27 @@
+name: Feature Request
+description: Propose a new provider, parser, backend, or capability for VectorGate
+title: "[Feature]: "
+labels:
+  - enhancement
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem / Motivation
+      description: What problem does this solve in your RAG deployment workflow?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed Solution
+      description: Describe the CLI flag, provider adapter, or API behavior you envision.
+    validations:
+      required: true
+  - type: checkboxes
+    id: invariants
+    attributes:
+      label: Invariant Alignment
+      options:
+        - label: Preserves zero-cost local/CI execution (optional extras for paid/cloud SDKs)
+        - label: Preserves non-mutating Blue/Green and Eval Gate safety

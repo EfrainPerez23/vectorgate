@@ -1,0 +1,157 @@
+name: PR Approval Gate
+
+on:
+  pull_request_target: # zizmor: ignore[dangerous-triggers]
+    branches:
+      - main
+    types:
+      - opened
+      - synchronize
+      - reopened
+      - closed
+  issue_comment: # zizmor: ignore[dangerous-triggers]
+    types:
+      - created
+
+permissions:
+  contents: read
+
+jobs:
+  manage-approval-issue:
+    if: github.event_name == 'pull_request_target'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - name: Manage linked Approval Issue
+        uses: actions/github-script@60a0d83039c74a4aee543508d2ffcb1c3799cdea # v7.0.1
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_URL: ${{ github.event.pull_request.html_url }}
+          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
+          PR_MERGED: ${{ github.event.pull_request.merged }}
+          PR_ACTION: ${{ github.event.action }}
+          OWNER: EfrainPerez23
+        with:
+          script: |
+            const prNumber = Number(process.env.PR_NUMBER);
+            const prTitle = process.env.PR_TITLE || "";
+            const prUrl = process.env.PR_URL || "";
+            const prAuthor = process.env.PR_AUTHOR || "";
+            const prMerged = process.env.PR_MERGED === "true";
+            const prAction = process.env.PR_ACTION || "";
+            const owner = process.env.OWNER;
+            const marker = `<!-- vectorgate-approval-pr-${prNumber} -->`;
+
+            const { data: issues } = await github.rest.issues.listForRepo({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              state: "open",
+              per_page: 100,
+            });
+
+            const existing = issues.find((i) => i.body && i.body.includes(marker));
+
+            if (prAction === "closed") {
+              if (existing) {
+                const reason = prMerged ? "PR merged" : "PR closed";
+                await github.rest.issues.createComment({
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  issue_number: existing.number,
+                  body: `Auto-closing approval issue (${reason}).`,
+                });
+                await github.rest.issues.update({
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  issue_number: existing.number,
+                  state: "closed",
+                });
+              }
+              return;
+            }
+
+            const body = [
+              marker,
+              `# Release Approval Required for PR #${prNumber}`,
+              "",
+              `- **PR:** ${prUrl}`,
+              `- **Title:** ${prTitle}`,
+              `- **Author:** @${prAuthor}`,
+              `- **Required Approver:** @${owner}`,
+              "",
+              "## Verification Checklist",
+              "- [ ] All CI linters & security scans passed",
+              "- [ ] Unit, integration, and WAP Eval Gate passed",
+              `- [ ] Owner (@${owner}) commented \`/approve\` on this issue`,
+            ].join("\n");
+
+            if (existing) {
+              await github.rest.issues.update({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: existing.number,
+                title: `[Approval] PR #${prNumber}: ${prTitle}`,
+                body,
+                assignees: [owner],
+              });
+            } else {
+              await github.rest.issues.create({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                title: `[Approval] PR #${prNumber}: ${prTitle}`,
+                body,
+                assignees: [owner],
+                labels: ["approval-gate"],
+              });
+            }
+
+  verify-owner-approve:
+    if: github.event_name == 'issue_comment' && !github.event.issue.pull_request
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - name: Enforce owner-only /approve
+        uses: actions/github-script@60a0d83039c74a4aee543508d2ffcb1c3799cdea # v7.0.1
+        env:
+          COMMENT_BODY: ${{ github.event.comment.body }}
+          COMMENT_AUTHOR: ${{ github.event.comment.user.login }}
+          ISSUE_BODY: ${{ github.event.issue.body }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+          OWNER: EfrainPerez23
+        with:
+          script: |
+            const body = (process.env.COMMENT_BODY || "").trim();
+            const author = process.env.COMMENT_AUTHOR || "";
+            const issueBody = process.env.ISSUE_BODY || "";
+            const issueNumber = Number(process.env.ISSUE_NUMBER);
+            const owner = process.env.OWNER;
+
+            if (!issueBody.includes("<!-- vectorgate-approval-pr-")) {
+              return;
+            }
+            if (!body.startsWith("/approve")) {
+              return;
+            }
+
+            if (author !== owner) {
+              await github.rest.issues.createComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: issueNumber,
+                body: `Rejected \`/approve\` from @${author}. Only @${owner} can approve merges to \`main\`.`,
+              });
+              core.setFailed(`Unauthorized /approve attempt by @${author}`);
+              return;
+            }
+
+            await github.rest.issues.createComment({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: issueNumber,
+              body: `Approved by @${owner}.`,
+            });

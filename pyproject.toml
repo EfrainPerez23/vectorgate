@@ -1,0 +1,155 @@
+[project]
+name = "vectorgate"
+version = "1.0.0"
+description = "Zero-downtime Blue/Green deployment pipeline (Write-Audit-Publish) for RAG vector databases"
+readme = "README.md"
+license = "MIT"
+authors = [{ name = "Efrain Perez" }]
+keywords = [
+    "rag",
+    "vector-database",
+    "blue-green-deployment",
+    "qdrant",
+    "pgvector",
+    "milvus",
+    "opensearch",
+    "chromadb",
+    "pinecone",
+    "mlops",
+    "evaluation",
+    "canary",
+]
+classifiers = [
+    "Development Status :: 5 - Production/Stable",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+    "Topic :: Software Development :: Build Tools",
+]
+requires-python = ">=3.11,<3.15"
+dependencies = [
+    "beautifulsoup4>=4.12.0",
+    "chonkie>=1.0.0",
+    "fastembed>=0.4.0",
+    "openpyxl>=3.1.0",
+    "pydantic-settings>=2.6.0",
+    "pypdf>=5.0.0",
+    "python-docx>=1.1.0",
+    "python-pptx>=1.0.0",
+    "pyyaml>=6.0.2",
+    "qdrant-client>=1.12.0",
+    "rich>=13.9.0",
+    "typer>=0.12.0",
+]
+
+[project.optional-dependencies]
+gpu = [
+    "nvidia-cublas>=13.0.0",
+    "nvidia-cuda-runtime>=13.0.0",
+    "nvidia-cudnn-cu13>=9.0.0",
+    "nvidia-cufft>=12.0.0",
+    "nvidia-curand>=10.0.0",
+    "onnxruntime-gpu>=1.19.0",
+]
+vision = [
+    "pillow>=10.0.0",
+    "rapidocr-onnxruntime>=1.3.0",
+]
+openai = [
+    "openai>=1.50.0",
+]
+google = [
+    "google-genai>=1.0.0",
+]
+voyage = [
+    "voyageai>=0.3.0",
+]
+ollama = [
+    "httpx>=0.27.0",
+]
+s3 = [
+    "boto3>=1.34.0",
+]
+gcs = [
+    "google-cloud-storage>=2.16.0",
+]
+azure = [
+    "azure-identity>=1.16.0",
+    "azure-storage-blob>=12.19.0",
+]
+sftp = [
+    "paramiko>=3.4.0",
+]
+storage-all = [
+    "azure-identity>=1.16.0",
+    "azure-storage-blob>=12.19.0",
+    "boto3>=1.34.0",
+    "google-cloud-storage>=2.16.0",
+    "paramiko>=3.4.0",
+]
+pgvector = [
+    "psycopg[binary]>=3.2.0",
+    "pgvector>=0.3.0",
+]
+milvus = [
+    "pymilvus>=2.4.0",
+]
+opensearch = [
+    "opensearch-py>=2.7.0",
+]
+chroma = [
+    "chromadb>=0.5.0",
+]
+pinecone = [
+    "pinecone>=5.0.0",
+]
+vectorstores-all = [
+    "chromadb>=0.5.0",
+    "opensearch-py>=2.7.0",
+    "pgvector>=0.3.0",
+    "pinecone>=5.0.0",
+    "psycopg[binary]>=3.2.0",
+    "pymilvus>=2.4.0",
+]
+
+[project.urls]
+Homepage = "https://github.com/EfrainPerez23/vectorgate"
+Repository = "https://github.com/EfrainPerez23/vectorgate"
+Issues = "https://github.com/EfrainPerez23/vectorgate/issues"
+
+[project.scripts]
+vectorgate = "vectorgate.cli:app"
+
+[dependency-groups]
+dev = [
+    "fastapi>=0.115.0",
+    "httpx2",
+    "parameterized>=0.9.0",
+    "paramiko>=3.4.0",
+    "pytest>=8.3.0",
+    "ruff>=0.7.0",
+    "uvicorn>=0.32.0",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/vectorgate"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = ["--import-mode=importlib"]

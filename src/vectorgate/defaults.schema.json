@@ -1,0 +1,951 @@
+{
+  "$defs": {
+    "AzureStorageConfig": {
+      "properties": {
+        "account_url": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Optional Azure Blob Storage account URL for DefaultAzureCredential auth (override via VECTORGATE_STORAGE_AZURE_ACCOUNT_URL).",
+          "title": "Account Url"
+        },
+        "connection_string": {
+          "anyOf": [
+            {
+              "format": "password",
+              "type": "string",
+              "writeOnly": true
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Optional Azure Storage connection string (override via VECTORGATE_STORAGE_AZURE_CONNECTION_STRING or AZURE_STORAGE_CONNECTION_STRING).",
+          "title": "Connection String"
+        }
+      },
+      "title": "AzureStorageConfig",
+      "type": "object"
+    },
+    "ChromaConfig": {
+      "properties": {
+        "mode": {
+          "default": "ephemeral",
+          "description": "ChromaDB client mode: 'ephemeral', 'persistent', or 'http' (override via VECTORGATE_CHROMA_MODE).",
+          "minLength": 1,
+          "title": "Mode",
+          "type": "string"
+        },
+        "persist_directory": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": ".vectorgate/chroma",
+          "description": "Local persistence directory when mode='persistent' (override via VECTORGATE_CHROMA_PERSIST_DIRECTORY).",
+          "title": "Persist Directory"
+        },
+        "host": {
+          "default": "localhost",
+          "description": "ChromaDB HTTP server host when mode='http' (override via VECTORGATE_CHROMA_HOST).",
+          "minLength": 1,
+          "title": "Host",
+          "type": "string"
+        },
+        "port": {
+          "default": 8000,
+          "description": "ChromaDB HTTP server port when mode='http' (override via VECTORGATE_CHROMA_PORT).",
+          "exclusiveMinimum": 0,
+          "title": "Port",
+          "type": "integer"
+        },
+        "ssl": {
+          "default": false,
+          "description": "Use HTTPS for ChromaDB HTTP client (override via VECTORGATE_CHROMA_SSL).",
+          "title": "Ssl",
+          "type": "boolean"
+        },
+        "auth_token": {
+          "anyOf": [
+            {
+              "format": "password",
+              "type": "string",
+              "writeOnly": true
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Optional bearer/API auth token for remote ChromaDB (override via VECTORGATE_CHROMA_AUTH_TOKEN).",
+          "title": "Auth Token"
+        },
+        "tenant": {
+          "default": "default_tenant",
+          "description": "ChromaDB tenant name.",
+          "minLength": 1,
+          "title": "Tenant",
+          "type": "string"
+        },
+        "database": {
+          "default": "default_database",
+          "description": "ChromaDB database name.",
+          "minLength": 1,
+          "title": "Database",
+          "type": "string"
+        }
+      },
+      "title": "ChromaConfig",
+      "type": "object"
+    },
+    "DeploymentConfig": {
+      "properties": {
+        "prune_keep": {
+          "default": 2,
+          "description": "Total number of collections to retain during `vectorgate prune`.",
+          "minimum": 0,
+          "title": "Prune Keep",
+          "type": "integer"
+        },
+        "state_key": {
+          "default": "aliases",
+          "description": "Top-level JSON state key storing alias release and rollback metadata.",
+          "minLength": 1,
+          "title": "State Key",
+          "type": "string"
+        },
+        "drift_refresh_ttl_seconds": {
+          "default": 5.0,
+          "description": "Short TTL in seconds for lazy Qdrant drift reconciliation on live queries.",
+          "minimum": 0.0,
+          "title": "Drift Refresh Ttl Seconds",
+          "type": "number"
+        }
+      },
+      "title": "DeploymentConfig",
+      "type": "object"
+    },
+    "EmbeddingConfig": {
+      "properties": {
+        "provider": {
+          "default": "fastembed",
+          "description": "Embedding provider identifier (override via VECTORGATE_EMBEDDING_PROVIDER).",
+          "minLength": 1,
+          "title": "Provider",
+          "type": "string"
+        },
+        "model": {
+          "default": "BAAI/bge-small-en-v1.5",
+          "description": "Embedding model name used by the provider (override via VECTORGATE_EMBEDDING_MODEL).",
+          "minLength": 1,
+          "title": "Model",
+          "type": "string"
+        },
+        "device": {
+          "default": "auto",
+          "description": "Execution device mode for local embeddings ('auto', 'cpu', or 'gpu').",
+          "enum": [
+            "auto",
+            "cpu",
+            "gpu"
+          ],
+          "title": "Device",
+          "type": "string"
+        },
+        "batch_size": {
+          "default": 256,
+          "description": "Batch size used when encoding documents and queries.",
+          "exclusiveMinimum": 0,
+          "title": "Batch Size",
+          "type": "integer"
+        },
+        "cuda_device_ids": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "integer"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Optional CUDA GPU device IDs (e.g. [0]) for ONNX Runtime.",
+          "title": "Cuda Device Ids"
+        },
+        "gpu_max_memory": {
+          "default": 0.85,
+          "description": "Maximum GPU VRAM utilization ratio (0-1] before warning or falling back.",
+          "exclusiveMinimum": 0.0,
+          "maximum": 1.0,
+          "title": "Gpu Max Memory",
+          "type": "number"
+        },
+        "allow_low_vram": {
+          "default": false,
+          "description": "Allow GPU execution even when VRAM utilization exceeds gpu_max_memory.",
+          "title": "Allow Low Vram",
+          "type": "boolean"
+        },
+        "prompt_timeout_seconds": {
+          "default": 300,
+          "description": "Seconds to wait for interactive low-VRAM prompt input before aborting.",
+          "exclusiveMinimum": 0,
+          "title": "Prompt Timeout Seconds",
+          "type": "integer"
+        },
+        "ollama_base_url": {
+          "default": "http://localhost:11434",
+          "description": "Base URL for a local Ollama server (override via OLLAMA_BASE_URL).",
+          "minLength": 1,
+          "title": "Ollama Base Url",
+          "type": "string"
+        },
+        "openai_api_key": {
+          "anyOf": [
+            {
+              "format": "password",
+              "type": "string",
+              "writeOnly": true
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Optional OpenAI API key (override via OPENAI_API_KEY).",
+          "title": "Openai Api Key"
+        },
+        "google_api_key": {
+          "anyOf": [
+            {
+              "format": "password",
+              "type": "string",
+              "writeOnly": true
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Optional Google Gemini API key (override via GEMINI_API_KEY or GOOGLE_API_KEY).",
+          "title": "Google Api Key"
+        },
+        "voyage_api_key": {
+          "anyOf": [
+            {
+              "format": "password",
+              "type": "string",
+              "writeOnly": true
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Optional Voyage AI API key (override via VOYAGE_API_KEY).",
+          "title": "Voyage Api Key"
+        }
+      },
+      "title": "EmbeddingConfig",
+      "type": "object"
+    },
+    "EvaluationConfig": {
+      "properties": {
+        "top_k": {
+          "default": 3,
+          "description": "Number of top retrieved chunks evaluated per query (Recall@K).",
+          "exclusiveMinimum": 0,
+          "title": "Top K",
+          "type": "integer"
+        },
+        "min_recall": {
+          "default": 0.8,
+          "description": "Minimum Recall@K threshold (0.0 to 1.0) required to pass the eval gate.",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Min Recall",
+          "type": "number"
+        },
+        "state_key": {
+          "default": "evaluations",
+          "description": "Top-level JSON state key storing per-collection evaluation records.",
+          "minLength": 1,
+          "title": "State Key",
+          "type": "string"
+        }
+      },
+      "title": "EvaluationConfig",
+      "type": "object"
+    },
+    "GcpStorageConfig": {
+      "properties": {
+        "project": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Optional GCP project ID for Cloud Storage requests (override via VECTORGATE_STORAGE_GCP_PROJECT).",
+          "title": "Project"
+        }
+      },
+      "title": "GcpStorageConfig",
+      "type": "object"
+    },
+    "IndexerConfig": {
+      "properties": {
+        "chunk_size": {
+          "default": 500,
+          "description": "Maximum number of characters per document chunk.",
+          "exclusiveMinimum": 0,
+          "title": "Chunk Size",
+          "type": "integer"
+        },
+        "overlap": {
+          "default": 50,
+          "description": "Number of overlapping characters between consecutive chunks.",
+          "minimum": 0,
+          "title": "Overlap",
+          "type": "integer"
+        },
+        "supported_extensions": {
+          "default": [
+            ".md",
+            ".txt"
+          ],
+          "description": "File extensions included when scanning a documents directory.",
+          "items": {
+            "type": "string"
+          },
+          "title": "Supported Extensions",
+          "type": "array",
+          "uniqueItems": true
+        },
+        "collection_prefix": {
+          "default": "docs_",
+          "description": "Prefix prepended to version names when creating Qdrant collections.",
+          "minLength": 1,
+          "title": "Collection Prefix",
+          "type": "string"
+        },
+        "version_pattern": {
+          "default": "^[A-Za-z0-9][A-Za-z0-9._-]*$",
+          "description": "Regular expression validating collection version identifiers.",
+          "minLength": 1,
+          "title": "Version Pattern",
+          "type": "string"
+        },
+        "upsert_batch_size": {
+          "default": 256,
+          "description": "Maximum number of Qdrant points sent per upsert request.",
+          "exclusiveMinimum": 0,
+          "title": "Upsert Batch Size",
+          "type": "integer"
+        }
+      },
+      "title": "IndexerConfig",
+      "type": "object"
+    },
+    "MilvusConfig": {
+      "properties": {
+        "uri": {
+          "default": "http://localhost:19530",
+          "description": "Milvus / Zilliz Cloud connection URI (override via VECTORGATE_MILVUS_URI or MILVUS_URI).",
+          "minLength": 1,
+          "title": "Uri",
+          "type": "string"
+        },
+        "token": {
+          "anyOf": [
+            {
+              "format": "password",
+              "type": "string",
+              "writeOnly": true
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Optional authentication token or 'user:password' for Milvus / Zilliz Cloud (override via VECTORGATE_MILVUS_TOKEN or MILVUS_TOKEN).",
+          "title": "Token"
+        },
+        "db_name": {
+          "default": "default",
+          "description": "Milvus database name (override via VECTORGATE_MILVUS_DB_NAME).",
+          "minLength": 1,
+          "title": "Db Name",
+          "type": "string"
+        },
+        "timeout": {
+          "default": 30,
+          "description": "Network timeout in seconds for Milvus client requests.",
+          "exclusiveMinimum": 0,
+          "title": "Timeout",
+          "type": "integer"
+        }
+      },
+      "title": "MilvusConfig",
+      "type": "object"
+    },
+    "MultimodalConfig": {
+      "properties": {
+        "enabled": {
+          "default": false,
+          "description": "Enable multimodal CLIP named-vector indexing and retrieval (override via VECTORGATE_MULTIMODAL_ENABLED).",
+          "title": "Enabled",
+          "type": "boolean"
+        },
+        "vision_model": {
+          "default": "Qdrant/clip-ViT-B-32-vision",
+          "description": "Local FastEmbed CLIP vision model for image embeddings (override via VECTORGATE_MULTIMODAL_VISION_MODEL).",
+          "minLength": 1,
+          "title": "Vision Model",
+          "type": "string"
+        },
+        "text_model": {
+          "default": "Qdrant/clip-ViT-B-32-text",
+          "description": "Local FastEmbed CLIP text model aligned with the vision model (override via VECTORGATE_MULTIMODAL_TEXT_MODEL).",
+          "minLength": 1,
+          "title": "Text Model",
+          "type": "string"
+        },
+        "text_vector_name": {
+          "default": "text",
+          "description": "Qdrant named vector key for text chunk embeddings in multimodal collections (override via VECTORGATE_MULTIMODAL_TEXT_VECTOR_NAME).",
+          "minLength": 1,
+          "title": "Text Vector Name",
+          "type": "string"
+        },
+        "image_vector_name": {
+          "default": "image",
+          "description": "Qdrant named vector key for visual image embeddings in multimodal collections (override via VECTORGATE_MULTIMODAL_IMAGE_VECTOR_NAME).",
+          "minLength": 1,
+          "title": "Image Vector Name",
+          "type": "string"
+        }
+      },
+      "title": "MultimodalConfig",
+      "type": "object"
+    },
+    "OpenSearchConfig": {
+      "properties": {
+        "hosts": {
+          "description": "List of OpenSearch/Elasticsearch node URLs (override via VECTORGATE_OPENSEARCH_HOSTS).",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Hosts",
+          "type": "array"
+        },
+        "username": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Optional HTTP basic auth username (override via VECTORGATE_OPENSEARCH_USERNAME).",
+          "title": "Username"
+        },
+        "password": {
+          "anyOf": [
+            {
+              "format": "password",
+              "type": "string",
+              "writeOnly": true
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Optional HTTP basic auth password (override via VECTORGATE_OPENSEARCH_PASSWORD).",
+          "title": "Password"
+        },
+        "api_key": {
+          "anyOf": [
+            {
+              "format": "password",
+              "type": "string",
+              "writeOnly": true
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Optional API key for OpenSearch/Elasticsearch (override via VECTORGATE_OPENSEARCH_API_KEY).",
+          "title": "Api Key"
+        },
+        "verify_certs": {
+          "default": true,
+          "description": "Whether to verify TLS certificates when connecting to OpenSearch (override via VECTORGATE_OPENSEARCH_VERIFY_CERTS).",
+          "title": "Verify Certs",
+          "type": "boolean"
+        },
+        "timeout": {
+          "default": 30,
+          "description": "Network timeout in seconds for OpenSearch requests.",
+          "exclusiveMinimum": 0,
+          "title": "Timeout",
+          "type": "integer"
+        }
+      },
+      "title": "OpenSearchConfig",
+      "type": "object"
+    },
+    "PgVectorConfig": {
+      "properties": {
+        "dsn": {
+          "anyOf": [
+            {
+              "format": "password",
+              "type": "string",
+              "writeOnly": true
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "PostgreSQL connection DSN with pgvector extension enabled (override via VECTORGATE_PGVECTOR_DSN or PGVECTOR_DSN).",
+          "title": "Dsn"
+        },
+        "schema_name": {
+          "default": "public",
+          "description": "PostgreSQL schema where vector tables and alias views are created (override via VECTORGATE_PGVECTOR_SCHEMA).",
+          "minLength": 1,
+          "title": "Schema Name",
+          "type": "string"
+        },
+        "table_prefix": {
+          "default": "vg_",
+          "description": "Optional prefix for managed PostgreSQL vector tables and views (override via VECTORGATE_PGVECTOR_TABLE_PREFIX).",
+          "title": "Table Prefix",
+          "type": "string"
+        },
+        "timeout": {
+          "default": 30,
+          "description": "Connection timeout in seconds for PostgreSQL requests.",
+          "exclusiveMinimum": 0,
+          "title": "Timeout",
+          "type": "integer"
+        }
+      },
+      "title": "PgVectorConfig",
+      "type": "object"
+    },
+    "PineconeConfig": {
+      "properties": {
+        "api_key": {
+          "anyOf": [
+            {
+              "format": "password",
+              "type": "string",
+              "writeOnly": true
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Pinecone API key (override via PINECONE_API_KEY or VECTORGATE_PINECONE_API_KEY).",
+          "title": "Api Key"
+        },
+        "index_name": {
+          "default": "vectorgate",
+          "description": "Pinecone index name hosting versioned namespaces (override via VECTORGATE_PINECONE_INDEX_NAME).",
+          "minLength": 1,
+          "title": "Index Name",
+          "type": "string"
+        },
+        "host": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Optional explicit Pinecone index host URL (override via VECTORGATE_PINECONE_HOST).",
+          "title": "Host"
+        },
+        "cloud": {
+          "default": "aws",
+          "description": "Pinecone serverless cloud provider when creating indexes.",
+          "minLength": 1,
+          "title": "Cloud",
+          "type": "string"
+        },
+        "region": {
+          "default": "us-east-1",
+          "description": "Pinecone serverless region when creating indexes.",
+          "minLength": 1,
+          "title": "Region",
+          "type": "string"
+        },
+        "timeout": {
+          "default": 30,
+          "description": "Network timeout in seconds for Pinecone requests.",
+          "exclusiveMinimum": 0,
+          "title": "Timeout",
+          "type": "integer"
+        }
+      },
+      "title": "PineconeConfig",
+      "type": "object"
+    },
+    "QdrantConfig": {
+      "properties": {
+        "url": {
+          "description": "Base URL of the Qdrant vector database server (override via QDRANT_URL).",
+          "minLength": 1,
+          "title": "Url",
+          "type": "string"
+        },
+        "api_key": {
+          "anyOf": [
+            {
+              "format": "password",
+              "type": "string",
+              "writeOnly": true
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Optional API key for Qdrant Cloud or authenticated Qdrant servers (override via QDRANT_API_KEY; never commit secrets to defaults.yaml).",
+          "title": "Api Key"
+        },
+        "timeout": {
+          "description": "Network timeout in seconds for Qdrant client requests (override via QDRANT_TIMEOUT; must be positive).",
+          "exclusiveMinimum": 0,
+          "title": "Timeout",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "url",
+        "timeout"
+      ],
+      "title": "QdrantConfig",
+      "type": "object"
+    },
+    "ReportsConfig": {
+      "properties": {
+        "enabled": {
+          "default": true,
+          "description": "Enable writing JSON execution reports for `vectorgate build` and `vectorgate eval` (override via VECTORGATE_REPORTS_ENABLED).",
+          "title": "Enabled",
+          "type": "boolean"
+        },
+        "output_dir": {
+          "default": ".vectorgate/reports",
+          "description": "Base directory for JSON execution reports organized into gpu/ and cpu/ subdirectories (override via VECTORGATE_REPORTS_DIR).",
+          "format": "path",
+          "title": "Output Dir",
+          "type": "string"
+        }
+      },
+      "title": "ReportsConfig",
+      "type": "object"
+    },
+    "S3StorageConfig": {
+      "properties": {
+        "endpoint_url": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Optional custom S3-compatible endpoint URL, e.g. MinIO or Cloudflare R2 (override via VECTORGATE_STORAGE_S3_ENDPOINT_URL).",
+          "title": "Endpoint Url"
+        },
+        "region": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Optional AWS region for S3 requests (override via VECTORGATE_STORAGE_S3_REGION).",
+          "title": "Region"
+        }
+      },
+      "title": "S3StorageConfig",
+      "type": "object"
+    },
+    "SftpStorageConfig": {
+      "properties": {
+        "host": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Default SSH/SFTP server hostname (override via VECTORGATE_STORAGE_SFTP_HOST).",
+          "title": "Host"
+        },
+        "port": {
+          "default": 22,
+          "description": "Default SSH/SFTP server port (override via VECTORGATE_STORAGE_SFTP_PORT).",
+          "exclusiveMinimum": 0,
+          "maximum": 65535,
+          "title": "Port",
+          "type": "integer"
+        },
+        "username": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Default SSH/SFTP username (override via VECTORGATE_STORAGE_SFTP_USERNAME).",
+          "title": "Username"
+        },
+        "password": {
+          "anyOf": [
+            {
+              "format": "password",
+              "type": "string",
+              "writeOnly": true
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Optional SSH/SFTP password (override via VECTORGATE_STORAGE_SFTP_PASSWORD).",
+          "title": "Password"
+        },
+        "key_path": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Optional path to an SSH private key file (override via VECTORGATE_STORAGE_SFTP_KEY_PATH).",
+          "title": "Key Path"
+        },
+        "key_passphrase": {
+          "anyOf": [
+            {
+              "format": "password",
+              "type": "string",
+              "writeOnly": true
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Optional passphrase for an encrypted SSH private key (override via VECTORGATE_STORAGE_SFTP_KEY_PASSPHRASE).",
+          "title": "Key Passphrase"
+        },
+        "known_hosts_path": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Optional path to an SSH known_hosts file for strict host-key verification (override via VECTORGATE_STORAGE_SFTP_KNOWN_HOSTS_PATH).",
+          "title": "Known Hosts Path"
+        },
+        "trust_unknown_host": {
+          "default": false,
+          "description": "Allow connecting to SSH/SFTP hosts not present in known_hosts (override via VECTORGATE_STORAGE_SFTP_TRUST_UNKNOWN_HOST).",
+          "title": "Trust Unknown Host",
+          "type": "boolean"
+        }
+      },
+      "title": "SftpStorageConfig",
+      "type": "object"
+    },
+    "StorageConfig": {
+      "properties": {
+        "backend": {
+          "default": "local",
+          "description": "Default storage backend identifier for release state and datasets (override via VECTORGATE_STORAGE_BACKEND).",
+          "minLength": 1,
+          "title": "Backend",
+          "type": "string"
+        },
+        "state_path": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "format": "path",
+              "type": "string"
+            }
+          ],
+          "default": ".vectorgate/state.json",
+          "description": "Path or remote URI (local, s3://, gs://, az://, sftp://) to the JSON state storing eval records and alias release state (override via VECTORGATE_STATE_PATH or VECTORGATE_STORAGE_STATE_PATH).",
+          "title": "State Path"
+        },
+        "s3": {
+          "$ref": "#/$defs/S3StorageConfig",
+          "description": "AWS S3 and S3-compatible (MinIO, Cloudflare R2) storage settings."
+        },
+        "gcp": {
+          "$ref": "#/$defs/GcpStorageConfig",
+          "description": "Google Cloud Storage (GCP) settings."
+        },
+        "azure": {
+          "$ref": "#/$defs/AzureStorageConfig",
+          "description": "Azure Blob Storage settings."
+        },
+        "sftp": {
+          "$ref": "#/$defs/SftpStorageConfig",
+          "description": "SSH/SFTP remote storage settings."
+        }
+      },
+      "title": "StorageConfig",
+      "type": "object"
+    },
+    "VectorStoreConfig": {
+      "properties": {
+        "provider": {
+          "default": "qdrant",
+          "description": "Active vector database provider: qdrant, pgvector, milvus, opensearch, chroma, pinecone, or a custom-registered provider (override via VECTORGATE_VECTOR_STORE_PROVIDER).",
+          "minLength": 1,
+          "title": "Provider",
+          "type": "string"
+        },
+        "pgvector": {
+          "$ref": "#/$defs/PgVectorConfig",
+          "description": "PostgreSQL pgvector connection and schema settings."
+        },
+        "milvus": {
+          "$ref": "#/$defs/MilvusConfig",
+          "description": "Milvus / Zilliz Cloud connection settings."
+        },
+        "opensearch": {
+          "$ref": "#/$defs/OpenSearchConfig",
+          "description": "OpenSearch / Elasticsearch k-NN connection settings."
+        },
+        "chroma": {
+          "$ref": "#/$defs/ChromaConfig",
+          "description": "ChromaDB local or HTTP client settings."
+        },
+        "pinecone": {
+          "$ref": "#/$defs/PineconeConfig",
+          "description": "Pinecone serverless index and namespace settings."
+        }
+      },
+      "title": "VectorStoreConfig",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "encoding": {
+      "description": "Default text encoding used for reading/writing documents, datasets, and state (override via VECTORGATE_ENCODING).",
+      "minLength": 1,
+      "title": "Encoding",
+      "type": "string"
+    },
+    "timezone": {
+      "description": "Default IANA timezone name for timestamps, e.g. 'UTC' or 'America/Bogota' (override via VECTORGATE_TIMEZONE).",
+      "minLength": 1,
+      "title": "Timezone",
+      "type": "string"
+    },
+    "qdrant": {
+      "$ref": "#/$defs/QdrantConfig",
+      "description": "Qdrant vector database connection settings."
+    },
+    "indexer": {
+      "$ref": "#/$defs/IndexerConfig",
+      "description": "Default document chunking and ingestion settings for `vectorgate build`."
+    },
+    "embedding": {
+      "$ref": "#/$defs/EmbeddingConfig",
+      "description": "Embedding provider, model, execution device, batching, and VRAM guard settings."
+    },
+    "evaluation": {
+      "$ref": "#/$defs/EvaluationConfig",
+      "description": "Default retrieval evaluation thresholds for `vectorgate eval`."
+    },
+    "deployment": {
+      "$ref": "#/$defs/DeploymentConfig",
+      "description": "Default Blue/Green deployment and retention settings."
+    },
+    "reports": {
+      "$ref": "#/$defs/ReportsConfig",
+      "description": "Execution report persistence settings for build and eval."
+    },
+    "multimodal": {
+      "$ref": "#/$defs/MultimodalConfig",
+      "description": "Optional multimodal CLIP named-vector indexing and retrieval settings."
+    },
+    "storage": {
+      "$ref": "#/$defs/StorageConfig",
+      "description": "Pluggable local or remote storage backend settings for release state and datasets."
+    },
+    "vector_store": {
+      "$ref": "#/$defs/VectorStoreConfig",
+      "description": "Pluggable vector database provider settings (default: qdrant)."
+    }
+  },
+  "required": [
+    "encoding",
+    "timezone",
+    "qdrant",
+    "indexer",
+    "evaluation",
+    "deployment"
+  ],
+  "title": "VectorGateConfig",
+  "type": "object"
+}

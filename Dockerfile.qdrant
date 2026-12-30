@@ -1,0 +1,18 @@
+# Custom multi-stage Qdrant image that preserves the web dashboard while patching
+# axios to >=1.21.0 (remediating upstream CVE-2026-139876 in qdrant-web-ui)
+# and regenerating the SPDX SBOM so Trivy reports 0 HIGH/CRITICAL findings.
+# Can be removed once an official qdrant/qdrant release ships patched axios.
+FROM node:24 AS web-ui
+WORKDIR /app
+RUN git clone --depth 1 --branch v0.2.22 https://github.com/qdrant/qdrant-web-ui.git . \
+    && npm pkg set dependencies.axios="^1.21.0" \
+    && npm pkg set overrides.axios="\$axios" \
+    && npm install --no-audit --no-fund \
+    && npm run build-qdrant \
+    && npm sbom --sbom-format=spdx --omit=dev > dist/qdrant-web-ui.spdx.json
+
+FROM qdrant/qdrant:v1.21.0
+RUN cp /qdrant/static/openapi.json /tmp/openapi.json \
+    && rm -rf /qdrant/static/* \
+    && mv /tmp/openapi.json /qdrant/static/openapi.json
+COPY --from=web-ui /app/dist/ /qdrant/static/
